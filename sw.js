@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-attendance-v1';
+const CACHE_NAME = 'my-attendance-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Always let Google Apps Script & Google Fonts hit the network directly
   if (url.origin !== self.location.origin) return;
+
+  // Network-first for HTML pages so installed app gets updates immediately
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {

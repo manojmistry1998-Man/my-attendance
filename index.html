@@ -1099,9 +1099,208 @@
       .toast { bottom: 24px; }
       .cal-cell { min-height: 62px; }
     }
+  
+    /* APP LOCK SCREEN */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: linear-gradient(160deg, #0F766E 0%, #064E3B 100%);
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+      user-select: none;
+    }
+    .lock-screen.open { display: flex; }
+    .lock-card {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .lock-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      object-fit: cover;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      margin-bottom: 14px;
+    }
+    .lock-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .lock-sub {
+      margin: 6px 0 22px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+    .pin-dots {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 10px;
+      min-height: 22px;
+      align-items: center;
+      justify-content: center;
+    }
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      transition: background 0.12s, transform 0.12s;
+    }
+    .pin-dot.filled {
+      background: #FFFFFF;
+      border-color: #FFFFFF;
+      transform: scale(1.12);
+    }
+    .pin-dots.shake { animation: shakeX 0.35s ease; }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+    .lock-error {
+      min-height: 18px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #FECACA;
+      margin-bottom: 14px;
+    }
+    .keypad {
+      width: 100%;
+      max-width: 276px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 4px;
+    }
+    .key-btn {
+      height: 66px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 600;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.12s, transform 0.08s;
+      backdrop-filter: blur(6px);
+    }
+    .key-btn:active {
+      background: rgba(255, 255, 255, 0.28);
+      transform: scale(0.94);
+    }
+    .key-btn.action {
+      background: transparent;
+      border-color: transparent;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .bio-unlock-btn {
+      margin-top: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .bio-unlock-btn:hover { background: rgba(255, 255, 255, 0.25); }
+    .bio-unlock-btn.hidden { display: none; }
+    .lock-header-btn { display: none; }
+    .lock-header-btn.visible { display: grid; }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+    .switch-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .pin-setup-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .hint-box {
+      background: var(--accent-soft);
+      border: 1px solid var(--present-border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #065F46;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
   </style>
 </head>
 <body>
+
+  <!-- APP LOCK SCREEN (PIN + FINGERPRINT) -->
+  <div id="appLockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="App Lock">
+    <div class="lock-card">
+      <img src="./icon-192.png" alt="My Attendance" class="lock-icon" />
+      <h2 class="lock-title">My Attendance</h2>
+      <p class="lock-sub" id="lockSubText">Enter your PIN to unlock</p>
+      <div id="pinDots" class="pin-dots"></div>
+      <div id="lockError" class="lock-error"></div>
+      <div class="keypad" id="lockKeypad">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn action" id="lockBioKey" title="Fingerprint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+        </button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn action" data-key="del" aria-label="Delete">&#9003;</button>
+      </div>
+      <button type="button" id="bioUnlockBtn" class="bio-unlock-btn hidden">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+        <span>Unlock with Fingerprint</span>
+      </button>
+    </div>
+  </div>
+
 
   <header class="app-header">
     <div class="header-inner">
@@ -1125,6 +1324,7 @@
           <span class="dot"></span>
           <span id="syncText">Local Mode</span>
         </button>
+        <button id="lockNowHeaderBtn" class="icon-btn lock-header-btn" aria-label="Lock App" title="Lock App"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
         <button id="openSettingsBtn" class="icon-btn" aria-label="Settings & Sheet Sync" title="Settings & Sheet Sync">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -1426,8 +1626,8 @@
       <div class="setting-group">
         <label class="field-label" for="scriptUrlInput">Google Apps Script Web App URL</label>
         <input id="scriptUrlInput" class="text-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-        <label class="field-label" for="scriptTokenInput" style="margin-top:10px">Secret Token (Optional)</label>
-        <input id="scriptTokenInput" class="text-input" type="text" placeholder="Leave blank if not set in Code.gs" />
+        <label class="field-label" for="scriptTokenInput" style="margin-top:10px">Google Sheet Password (SECRET_TOKEN in Code.gs)</label>
+        <input id="scriptTokenInput" class="text-input" type="text" placeholder="Same password you set in Code.gs (optional)" />
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px">
           <button id="saveSyncSettingsBtn" class="secondary-btn" type="button">Save &amp; Sync Sheet</button>
           <button id="pushQueueBtn" class="secondary-btn" type="button">Push Pending (<span id="pendingCount">0</span>)</button>
@@ -1450,6 +1650,46 @@
           <button id="toggleScriptBtn" class="secondary-btn" type="button">Show / Hide Code</button>
         </div>
         <pre id="scriptCodeBox" class="code-box" style="display:none"></pre>
+      </div>
+
+      <div class="setting-group">
+        <div class="card-head" style="margin-bottom:8px">
+          <h3 class="card-title">App Lock (PIN &amp; Fingerprint)</h3>
+          <span id="lockStatusBadge" class="badge neutral">Off</span>
+        </div>
+        <div class="hint-box">
+          This password stays <strong>only on your phone</strong> and unlocks the My Attendance app screen (separate from GitHub &amp; Google Sheet).
+        </div>
+        <div id="currentPinWrap" style="display:none;margin-bottom:8px">
+          <label class="field-label" for="cfgCurrentPin">Current PIN (required to change or turn off)</label>
+          <input id="cfgCurrentPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Enter current PIN" />
+        </div>
+        <div class="pin-setup-grid">
+          <div>
+            <label class="field-label" for="cfgNewPin">New PIN (4–6 digits)</label>
+            <input id="cfgNewPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" />
+          </div>
+          <div>
+            <label class="field-label" for="cfgConfirmPin">Confirm PIN</label>
+            <input id="cfgConfirmPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Repeat PIN" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button id="savePinBtn" class="secondary-btn" type="button">Set / Change PIN</button>
+          <button id="disablePinBtn" class="danger-btn" type="button" style="display:none">Turn Off Lock</button>
+        </div>
+
+        <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+          <div class="switch-row">
+            <span>Fingerprint / Face Unlock</span>
+            <button id="toggleBioBtn" class="secondary-btn" type="button" style="padding:6px 12px;font-size:12px">Enable Touch</button>
+          </div>
+          <label class="switch-row" style="cursor:pointer">
+            <span>Auto-lock when leaving app</span>
+            <input id="cfgLockOnHide" type="checkbox" checked />
+          </label>
+          <p class="help-text" id="bioSupportHint">Enable a PIN first, then turn on Fingerprint / Face Unlock for 1-touch opening.</p>
+        </div>
       </div>
 
       <div class="setting-group">
@@ -2488,6 +2728,7 @@
         document.getElementById('cfgGrace').value = state.settings.graceMin ?? 15;
         document.getElementById('cfgTarget').value = state.settings.targetMin ?? 570;
         updateSyncPill();
+        updateLockSettingsUI();
         modal.classList.add('open');
       };
       document.getElementById('openSettingsBtn').addEventListener('click', openModal);
@@ -2551,6 +2792,322 @@
     }
 
     init();
+
+    
+    // --- APP LOCK MODULE (PIN + FINGERPRINT / WEBAUTHN) ---
+    const LOCK_KEY = 'my_attendance_lock_v1';
+    let lockState = {
+      enabled: false,
+      pinHash: '',
+      pinLength: 4,
+      salt: '',
+      bioCredId: '',
+      lockOnHide: true
+    };
+    let enteredPin = '';
+    let isLocked = false;
+    let hiddenAt = 0;
+
+    function loadLockConfig() {
+      try {
+        const raw = localStorage.getItem(LOCK_KEY);
+        if (raw) lockState = { ...lockState, ...JSON.parse(raw) };
+      } catch {}
+    }
+    function saveLockConfig() {
+      localStorage.setItem(LOCK_KEY, JSON.stringify(lockState));
+      updateLockSettingsUI();
+    }
+    function bufToB64(buf) {
+      const bytes = new Uint8Array(buf);
+      let s = '';
+      for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function b64ToBuf(b64) {
+      const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+      const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + pad);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    }
+    async function hashPin(pin, salt) {
+      const input = salt + ':' + String(pin);
+      if (window.crypto && crypto.subtle) {
+        const data = new TextEncoder().encode(input);
+        const digest = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      // Fallback non-subtle deterministic hash (rare older contexts)
+      let h = 5381;
+      for (let i = 0; i < input.length; i++) h = ((h << 5) + h) ^ input.charCodeAt(i);
+      return 'fb_' + (h >>> 0).toString(16);
+    }
+    function randomSalt() {
+      const arr = new Uint8Array(12);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+      else for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+      return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    async function isBioSupported() {
+      if (!window.PublicKeyCredential || !navigator.credentials) return false;
+      try {
+        return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      } catch {
+        return false;
+      }
+    }
+
+    function renderPinDots() {
+      const dots = document.getElementById('pinDots');
+      if (!dots) return;
+      const len = lockState.pinLength || 4;
+      let out = '';
+      for (let i = 0; i < len; i++) {
+        out += `<span class="pin-dot${i < enteredPin.length ? ' filled' : ''}"></span>`;
+      }
+      dots.innerHTML = out;
+    }
+
+    function showLockScreen(autoBio = false) {
+      if (!lockState.enabled || !lockState.pinHash) return;
+      isLocked = true;
+      enteredPin = '';
+      document.getElementById('lockError').textContent = '';
+      document.getElementById('lockSubText').textContent = `Enter your ${lockState.pinLength || 4}-digit PIN to unlock`;
+      renderPinDots();
+      const bioBtn = document.getElementById('bioUnlockBtn');
+      const bioKey = document.getElementById('lockBioKey');
+      const hasBio = !!lockState.bioCredId;
+      bioBtn.classList.toggle('hidden', !hasBio);
+      bioKey.style.visibility = hasBio ? 'visible' : 'hidden';
+      document.getElementById('appLockScreen').classList.add('open');
+      if (autoBio && hasBio) {
+        setTimeout(() => unlockWithBio(true), 250);
+      }
+    }
+
+    function hideLockScreen() {
+      isLocked = false;
+      enteredPin = '';
+      document.getElementById('appLockScreen').classList.remove('open');
+    }
+
+    async function verifyEnteredPin() {
+      const h = await hashPin(enteredPin, lockState.salt);
+      if (h === lockState.pinHash) {
+        hideLockScreen();
+      } else {
+        document.getElementById('lockError').textContent = 'Wrong PIN. Try again.';
+        const dots = document.getElementById('pinDots');
+        dots.classList.remove('shake');
+        void dots.offsetWidth;
+        dots.classList.add('shake');
+        if (navigator.vibrate) navigator.vibrate(120);
+        setTimeout(() => { enteredPin = ''; renderPinDots(); }, 280);
+      }
+    }
+
+    async function enableBioCredential() {
+      const supported = await isBioSupported();
+      if (!supported) {
+        showToast('Fingerprint / Face not supported on this browser', 'warn');
+        return;
+      }
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const userId = new Uint8Array(16);
+        crypto.getRandomValues(userId);
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'My Attendance' },
+            user: { id: userId, name: 'owner@my-attendance', displayName: 'My Attendance Owner' },
+            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required',
+              residentKey: 'preferred'
+            },
+            timeout: 60000
+          }
+        });
+        lockState.bioCredId = bufToB64(cred.rawId);
+        saveLockConfig();
+        showToast('Fingerprint / Face Unlock enabled!', 'success');
+      } catch (err) {
+        showToast('Fingerprint setup cancelled or unavailable', 'warn');
+      }
+    }
+
+    async function unlockWithBio(silent = false) {
+      if (!lockState.bioCredId) return;
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{ id: b64ToBuf(lockState.bioCredId), type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        hideLockScreen();
+      } catch {
+        if (!silent) {
+          document.getElementById('lockError').textContent = 'Fingerprint cancelled — use your PIN.';
+        }
+      }
+    }
+
+    async function updateLockSettingsUI() {
+      const badge = document.getElementById('lockStatusBadge');
+      const curWrap = document.getElementById('currentPinWrap');
+      const disableBtn = document.getElementById('disablePinBtn');
+      const bioBtn = document.getElementById('toggleBioBtn');
+      const bioHint = document.getElementById('bioSupportHint');
+      const headerLock = document.getElementById('lockNowHeaderBtn');
+      const lockOnHideChk = document.getElementById('cfgLockOnHide');
+
+      if (!badge) return;
+      lockOnHideChk.checked = lockState.lockOnHide !== false;
+      headerLock.classList.toggle('visible', lockState.enabled);
+      curWrap.style.display = lockState.enabled ? 'block' : 'none';
+      disableBtn.style.display = lockState.enabled ? 'inline-flex' : 'none';
+
+      if (lockState.enabled && lockState.bioCredId) {
+        badge.className = 'badge p';
+        badge.textContent = 'PIN + Touch';
+        bioBtn.textContent = 'Disable Touch';
+      } else if (lockState.enabled) {
+        badge.className = 'badge p';
+        badge.textContent = `PIN (${lockState.pinLength} digit)`;
+        bioBtn.textContent = 'Enable Touch';
+      } else {
+        badge.className = 'badge neutral';
+        badge.textContent = 'Off';
+        bioBtn.textContent = 'Enable Touch';
+      }
+
+      const sup = await isBioSupported();
+      if (!sup) {
+        bioHint.textContent = 'Note: Your current browser does not support Fingerprint/Face unlock — PIN lock works everywhere.';
+      } else if (!lockState.enabled) {
+        bioHint.textContent = 'Set a 4–6 digit PIN first, then tap "Enable Touch" to turn on Fingerprint / Face unlock.';
+      } else if (lockState.bioCredId) {
+        bioHint.textContent = 'Fingerprint / Face Unlock is active! Your PIN works anytime as backup.';
+      } else {
+        bioHint.textContent = 'Tap "Enable Touch" to unlock quickly using your phone fingerprint or face lock.';
+      }
+    }
+
+    function initAppLock() {
+      loadLockConfig();
+      updateLockSettingsUI();
+
+      // Keypad buttons
+      document.getElementById('lockKeypad').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.id === 'lockBioKey') { unlockWithBio(false); return; }
+        const key = btn.dataset.key;
+        if (!key) return;
+        document.getElementById('lockError').textContent = '';
+        if (key === 'del') {
+          enteredPin = enteredPin.slice(0, -1);
+          renderPinDots();
+          return;
+        }
+        if (enteredPin.length < (lockState.pinLength || 4)) {
+          enteredPin += key;
+          renderPinDots();
+          if (enteredPin.length === (lockState.pinLength || 4)) {
+            setTimeout(verifyEnteredPin, 80);
+          }
+        }
+      });
+
+      document.getElementById('bioUnlockBtn').addEventListener('click', () => unlockWithBio(false));
+      document.getElementById('lockNowHeaderBtn').addEventListener('click', () => showLockScreen(false));
+
+      document.getElementById('savePinBtn').addEventListener('click', async () => {
+        if (lockState.enabled) {
+          const cur = document.getElementById('cfgCurrentPin').value.trim();
+          const curH = await hashPin(cur, lockState.salt);
+          if (curH !== lockState.pinHash) {
+            showToast('Current PIN is wrong!', 'warn');
+            return;
+          }
+        }
+        const p1 = document.getElementById('cfgNewPin').value.trim();
+        const p2 = document.getElementById('cfgConfirmPin').value.trim();
+        if (!/^\d{4,6}$/.test(p1)) {
+          showToast('PIN must be 4 to 6 digits', 'warn');
+          return;
+        }
+        if (p1 !== p2) {
+          showToast('PINs do not match', 'warn');
+          return;
+        }
+        lockState.salt = randomSalt();
+        lockState.pinHash = await hashPin(p1, lockState.salt);
+        lockState.pinLength = p1.length;
+        lockState.enabled = true;
+        saveLockConfig();
+        document.getElementById('cfgCurrentPin').value = '';
+        document.getElementById('cfgNewPin').value = '';
+        document.getElementById('cfgConfirmPin').value = '';
+        showToast('App PIN saved! Your phone will remember it.', 'success');
+      });
+
+      document.getElementById('disablePinBtn').addEventListener('click', async () => {
+        const cur = document.getElementById('cfgCurrentPin').value.trim();
+        const curH = await hashPin(cur, lockState.salt);
+        if (curH !== lockState.pinHash) {
+          showToast('Enter your current PIN first', 'warn');
+          return;
+        }
+        lockState = { enabled: false, pinHash: '', pinLength: 4, salt: '', bioCredId: '', lockOnHide: true };
+        saveLockConfig();
+        document.getElementById('cfgCurrentPin').value = '';
+        showToast('App lock turned off', 'success');
+      });
+
+      document.getElementById('toggleBioBtn').addEventListener('click', async () => {
+        if (!lockState.enabled) {
+          showToast('Set a 4–6 digit PIN first!', 'warn');
+          return;
+        }
+        if (lockState.bioCredId) {
+          lockState.bioCredId = '';
+          saveLockConfig();
+          showToast('Fingerprint unlock disabled');
+        } else {
+          await enableBioCredential();
+        }
+      });
+
+      document.getElementById('cfgLockOnHide').addEventListener('change', (e) => {
+        lockState.lockOnHide = e.target.checked;
+        saveLockConfig();
+      });
+
+      // Auto-lock when returning from background after >10s
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+        } else if (lockState.enabled && lockState.lockOnHide !== false && hiddenAt && (Date.now() - hiddenAt > 10000) && !isLocked) {
+          showLockScreen(true);
+        }
+      });
+
+      // Lock immediately on app launch if enabled
+      if (lockState.enabled) showLockScreen(true);
+    }
+
+    initAppLock();
 
     // Register PWA Service Worker (enables real "Install App" on HTTPS hosts)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
