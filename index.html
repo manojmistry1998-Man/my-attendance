@@ -1266,6 +1266,56 @@
       margin-bottom: 10px;
     }
 
+  
+    /* SYNC SPIN & LOCK MODE SWITCH */
+    .icon-btn.spinning svg { animation: spin360 0.8s linear infinite; }
+    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .icon-btn.lock-on {
+      color: var(--accent);
+      border-color: var(--present-border);
+      background: var(--accent-soft);
+    }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      border-radius: 9px;
+      padding: 9px 8px;
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-2);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+    .version-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-4);
+      font-weight: 600;
+    }
+    .setting-highlight {
+      border-radius: 14px;
+      border: 1.5px solid var(--present-border);
+      background: #FAFFFD;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
   </style>
 </head>
 <body>
@@ -1324,7 +1374,12 @@
           <span class="dot"></span>
           <span id="syncText">Local Mode</span>
         </button>
-        <button id="lockNowHeaderBtn" class="icon-btn lock-header-btn" aria-label="Lock App" title="Lock App"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
+        <button id="syncNowHeaderBtn" class="icon-btn" aria-label="Sync Sheet Now" title="Sync Sheet Now">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+        <button id="lockNowHeaderBtn" class="icon-btn" aria-label="App Lock" title="App Lock (PIN / Touch)">
+          <svg id="lockHeaderIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        </button>
         <button id="openSettingsBtn" class="icon-btn" aria-label="Settings & Sheet Sync" title="Settings & Sheet Sync">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -1623,6 +1678,52 @@
         <button id="closeSettingsBtn" class="icon-btn" aria-label="Close">&times;</button>
       </div>
 
+      <div class="setting-group setting-highlight" id="appLockSection">
+        <div class="card-head" style="margin-bottom:8px">
+          <h3 class="card-title">App Lock (Optional — Your Choice)</h3>
+          <span id="lockStatusBadge" class="badge neutral">Direct Open</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="App open mode">
+          <button type="button" id="modeDirectBtn" class="mode-btn active">Direct Open</button>
+          <button type="button" id="modeLockedBtn" class="mode-btn">PIN / Touch Lock</button>
+        </div>
+        <div id="lockSetupPanel" style="display:none">
+          <div class="hint-box">
+            Saved <strong>only on your phone</strong>. Switch back to <strong>Direct Open</strong> anytime if you don't want a lock screen.
+          </div>
+          <div id="currentPinWrap" style="display:none;margin-bottom:8px">
+            <label class="field-label" for="cfgCurrentPin">Current PIN (required to change or turn off)</label>
+            <input id="cfgCurrentPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Enter current PIN" />
+          </div>
+          <div class="pin-setup-grid">
+            <div>
+              <label class="field-label" for="cfgNewPin">New PIN (4–6 digits)</label>
+              <input id="cfgNewPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" />
+            </div>
+            <div>
+              <label class="field-label" for="cfgConfirmPin">Confirm PIN</label>
+              <input id="cfgConfirmPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Repeat PIN" />
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button id="savePinBtn" class="secondary-btn" type="button">Set / Change PIN</button>
+            <button id="disablePinBtn" class="danger-btn" type="button" style="display:none">Use Direct Open</button>
+          </div>
+          <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+            <div class="switch-row">
+              <span>Fingerprint / Face Unlock</span>
+              <button id="toggleBioBtn" class="secondary-btn" type="button" style="padding:6px 12px;font-size:12px">Enable Touch</button>
+            </div>
+            <label class="switch-row" style="cursor:pointer">
+              <span>Auto-lock when leaving app</span>
+              <input id="cfgLockOnHide" type="checkbox" checked />
+            </label>
+            <p class="help-text" id="bioSupportHint">Set a 4–6 digit PIN first, then tap "Enable Touch" to turn on Fingerprint / Face unlock.</p>
+          </div>
+        </div>
+        <p class="help-text" id="directOpenHint" style="margin-top:2px">Currently opens straight into the app without asking for a PIN. Tap <strong>PIN / Touch Lock</strong> above whenever you want a lock screen.</p>
+      </div>
+
       <div class="setting-group">
         <label class="field-label" for="scriptUrlInput">Google Apps Script Web App URL</label>
         <input id="scriptUrlInput" class="text-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -1632,6 +1733,7 @@
           <button id="saveSyncSettingsBtn" class="secondary-btn" type="button">Save &amp; Sync Sheet</button>
           <button id="pushQueueBtn" class="secondary-btn" type="button">Push Pending (<span id="pendingCount">0</span>)</button>
         </div>
+        <label class="switch-row" style="cursor:pointer;margin-top:8px;padding-bottom:0"><span>Auto-sync from Sheet when app opens</span><input id="cfgAutoSync" type="checkbox" checked /></label>
         <p class="help-text" id="syncMetaText">No personal data is stored on GitHub. Paste your private Google Apps Script Web App URL above to load & save directly in your Google Sheet!</p>
       </div>
 
@@ -1650,46 +1752,6 @@
           <button id="toggleScriptBtn" class="secondary-btn" type="button">Show / Hide Code</button>
         </div>
         <pre id="scriptCodeBox" class="code-box" style="display:none"></pre>
-      </div>
-
-      <div class="setting-group">
-        <div class="card-head" style="margin-bottom:8px">
-          <h3 class="card-title">App Lock (PIN &amp; Fingerprint)</h3>
-          <span id="lockStatusBadge" class="badge neutral">Off</span>
-        </div>
-        <div class="hint-box">
-          This password stays <strong>only on your phone</strong> and unlocks the My Attendance app screen (separate from GitHub &amp; Google Sheet).
-        </div>
-        <div id="currentPinWrap" style="display:none;margin-bottom:8px">
-          <label class="field-label" for="cfgCurrentPin">Current PIN (required to change or turn off)</label>
-          <input id="cfgCurrentPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Enter current PIN" />
-        </div>
-        <div class="pin-setup-grid">
-          <div>
-            <label class="field-label" for="cfgNewPin">New PIN (4–6 digits)</label>
-            <input id="cfgNewPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" />
-          </div>
-          <div>
-            <label class="field-label" for="cfgConfirmPin">Confirm PIN</label>
-            <input id="cfgConfirmPin" class="text-input" type="password" inputmode="numeric" maxlength="6" placeholder="Repeat PIN" />
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button id="savePinBtn" class="secondary-btn" type="button">Set / Change PIN</button>
-          <button id="disablePinBtn" class="danger-btn" type="button" style="display:none">Turn Off Lock</button>
-        </div>
-
-        <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-          <div class="switch-row">
-            <span>Fingerprint / Face Unlock</span>
-            <button id="toggleBioBtn" class="secondary-btn" type="button" style="padding:6px 12px;font-size:12px">Enable Touch</button>
-          </div>
-          <label class="switch-row" style="cursor:pointer">
-            <span>Auto-lock when leaving app</span>
-            <input id="cfgLockOnHide" type="checkbox" checked />
-          </label>
-          <p class="help-text" id="bioSupportHint">Enable a PIN first, then turn on Fingerprint / Face Unlock for 1-touch opening.</p>
-        </div>
       </div>
 
       <div class="setting-group">
@@ -1715,6 +1777,7 @@
         <span class="help-text" style="margin:0">Clear locally cached browser entries (Google Sheet stays safe):</span>
         <button id="resetDataBtn" class="danger-btn" type="button">Clear Local Cache</button>
       </div>
+      <div style="text-align:center;padding-top:8px"><span class="version-tag">My Attendance PWA · v3.0</span></div>
     </div>
   </div>
 
@@ -1740,7 +1803,8 @@
       scriptToken: '',
       shiftStart: '10:00',
       graceMin: 15,
-      targetMin: 570
+      targetMin: 570,
+      autoSync: true
     };
 
     let state = {
@@ -1947,22 +2011,23 @@
       }
     }
 
-    async function pullFromSheet() {
+    async function pullFromSheet(silent = false) {
       if (!state.settings.scriptUrl) {
-        showToast('Paste your Apps Script URL first', 'warn');
+        if (!silent) showToast('Paste your Apps Script URL first', 'warn');
         return;
       }
-      showToast('Syncing from Google Sheet...');
+      const spinBtn = document.getElementById('syncNowHeaderBtn');
+      if (spinBtn) spinBtn.classList.add('spinning');
+      if (!silent) showToast('Syncing from Google Sheet...');
       try {
         const sep = state.settings.scriptUrl.includes('?') ? '&' : '?';
         const url = state.settings.scriptToken
           ? `${state.settings.scriptUrl}${sep}token=${encodeURIComponent(state.settings.scriptToken)}`
           : state.settings.scriptUrl;
-        const res = await fetch(url);
+        const res = await fetch(url, { cache: 'no-store' });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Could not read sheet');
         if (Array.isArray(data.records)) {
-          // preserve local notes
           const noteMap = {};
           state.records.forEach(r => { if (r.note) noteMap[r.date] = r.note; });
           state.records = data.records.map(r => ({ ...r, note: noteMap[r.date] || '' }));
@@ -1971,10 +2036,12 @@
           updateSyncPill();
           renderAll();
           loadDateIntoForm(document.getElementById('entryDate').value);
-          showToast(`Synced ${data.records.length} rows from Sheet!`, 'success');
+          if (!silent) showToast(`Synced ${data.records.length} rows from Sheet!`, 'success');
         }
       } catch (err) {
-        showToast(`Sync failed: ${err.message}`, 'warn');
+        if (!silent) showToast(`Sync failed: ${err.message}`, 'warn');
+      } finally {
+        if (spinBtn) spinBtn.classList.remove('spinning');
       }
     }
 
@@ -2727,11 +2794,21 @@
         document.getElementById('cfgShiftStart').value = state.settings.shiftStart || '10:00';
         document.getElementById('cfgGrace').value = state.settings.graceMin ?? 15;
         document.getElementById('cfgTarget').value = state.settings.targetMin ?? 570;
+        document.getElementById('cfgAutoSync').checked = state.settings.autoSync !== false;
         updateSyncPill();
         updateLockSettingsUI();
         modal.classList.add('open');
       };
       document.getElementById('openSettingsBtn').addEventListener('click', openModal);
+      document.getElementById('syncNowHeaderBtn').addEventListener('click', () => {
+        if (!state.settings.scriptUrl) { openModal(); showToast('Add your Apps Script URL first'); }
+        else pullFromSheet(false);
+      });
+      document.getElementById('cfgAutoSync').addEventListener('change', (e) => {
+        state.settings.autoSync = e.target.checked;
+        persistSettings();
+        showToast(e.target.checked ? 'Auto-sync ON' : 'Auto-sync OFF');
+      });
       document.getElementById('syncPill').addEventListener('click', openModal);
       document.getElementById('closeSettingsBtn').addEventListener('click', () => modal.classList.remove('open'));
       modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
@@ -2742,6 +2819,7 @@
         state.settings.shiftStart = document.getElementById('cfgShiftStart').value || '10:00';
         state.settings.graceMin = Number(document.getElementById('cfgGrace').value || 15);
         state.settings.targetMin = Number(document.getElementById('cfgTarget').value || 570);
+        state.settings.autoSync = document.getElementById('cfgAutoSync').checked;
         persistSettings();
         updateSyncPill();
         renderAll();
@@ -2789,6 +2867,9 @@
       });
 
       renderAll();
+      if (state.settings.scriptUrl && state.settings.autoSync !== false) {
+        setTimeout(() => pullFromSheet(true), 350);
+      }
     }
 
     init();
@@ -2972,10 +3053,28 @@
       const lockOnHideChk = document.getElementById('cfgLockOnHide');
 
       if (!badge) return;
+      const modeDirectBtn = document.getElementById('modeDirectBtn');
+      const modeLockedBtn = document.getElementById('modeLockedBtn');
+      const lockSetupPanel = document.getElementById('lockSetupPanel');
+      const directOpenHint = document.getElementById('directOpenHint');
+      const lockHeaderIcon = document.getElementById('lockHeaderIcon');
+
       lockOnHideChk.checked = lockState.lockOnHide !== false;
-      headerLock.classList.toggle('visible', lockState.enabled);
+      headerLock.classList.toggle('lock-on', lockState.enabled);
+      headerLock.title = lockState.enabled ? 'Tap to lock app now' : 'App Lock is OFF (tap to set PIN/Touch)';
+      if (lockHeaderIcon) {
+        lockHeaderIcon.innerHTML = lockState.enabled
+          ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+          : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>';
+      }
       curWrap.style.display = lockState.enabled ? 'block' : 'none';
       disableBtn.style.display = lockState.enabled ? 'inline-flex' : 'none';
+
+      const showPanel = lockState.enabled || window._lockPanelExpanded === true;
+      modeDirectBtn.classList.toggle('active', !showPanel);
+      modeLockedBtn.classList.toggle('active', showPanel);
+      lockSetupPanel.style.display = showPanel ? 'block' : 'none';
+      directOpenHint.style.display = showPanel ? 'none' : 'block';
 
       if (lockState.enabled && lockState.bioCredId) {
         badge.className = 'badge p';
@@ -2987,7 +3086,7 @@
         bioBtn.textContent = 'Enable Touch';
       } else {
         badge.className = 'badge neutral';
-        badge.textContent = 'Off';
+        badge.textContent = 'Direct Open';
         bioBtn.textContent = 'Enable Touch';
       }
 
@@ -3030,7 +3129,31 @@
       });
 
       document.getElementById('bioUnlockBtn').addEventListener('click', () => unlockWithBio(false));
-      document.getElementById('lockNowHeaderBtn').addEventListener('click', () => showLockScreen(false));
+      document.getElementById('lockNowHeaderBtn').addEventListener('click', () => {
+        if (lockState.enabled) {
+          showLockScreen(false);
+        } else {
+          window._lockPanelExpanded = true;
+          document.getElementById('openSettingsBtn').click();
+          document.getElementById('appLockSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+      document.getElementById('modeDirectBtn').addEventListener('click', () => {
+        if (lockState.enabled) {
+          window._lockPanelExpanded = true;
+          showToast('Enter current PIN & tap "Use Direct Open"', 'warn');
+          document.getElementById('cfgCurrentPin').focus();
+        } else {
+          window._lockPanelExpanded = false;
+          updateLockSettingsUI();
+          showToast('Direct Open active (no lock screen)');
+        }
+      });
+      document.getElementById('modeLockedBtn').addEventListener('click', () => {
+        window._lockPanelExpanded = true;
+        updateLockSettingsUI();
+        if (!lockState.enabled) document.getElementById('cfgNewPin').focus();
+      });
 
       document.getElementById('savePinBtn').addEventListener('click', async () => {
         if (lockState.enabled) {
@@ -3070,6 +3193,7 @@
           return;
         }
         lockState = { enabled: false, pinHash: '', pinLength: 4, salt: '', bioCredId: '', lockOnHide: true };
+        window._lockPanelExpanded = false;
         saveLockConfig();
         document.getElementById('cfgCurrentPin').value = '';
         showToast('App lock turned off', 'success');
@@ -3111,7 +3235,18 @@
 
     // Register PWA Service Worker (enables real "Install App" on HTTPS hosts)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showToast('New update ready — reopening loads v3.0!', 'success');
+            }
+          });
+        });
+      }).catch(() => {});
     }
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
