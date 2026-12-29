@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'self'; form-action 'self';" />
   <meta name="theme-color" content="#0F766E" />
   <meta name="description" content="Mobile-friendly daily attendance tracker and analytics dashboard synced with My Attendance Google Sheet." />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -1316,6 +1317,57 @@
       margin-bottom: 14px;
     }
 
+  
+    /* AVG WORK HOURS STRIP (DAY / WEEK / MONTH / YEAR / ALL TIME) */
+    .avg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .avg-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      text-align: left;
+    }
+    .avg-box.highlight {
+      background: var(--accent-soft);
+      border-color: var(--present-border);
+      grid-column: 1 / -1;
+    }
+    .avg-box .al {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .avg-box.highlight .al { color: #065F46; }
+    .avg-box .av {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 3px;
+      line-height: 1.15;
+    }
+    .avg-box .as {
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .load-more-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    @media (min-width: 780px) {
+      .avg-grid { grid-template-columns: repeat(5, 1fr); }
+      .avg-box.highlight { grid-column: auto; }
+    }
+
   </style>
 </head>
 <body>
@@ -1453,8 +1505,8 @@
             </div>
           </div>
 
-          <label class="field-label" for="entryNote">Note (Optional — local)</label>
-          <input id="entryNote" class="note-input" type="text" placeholder="e.g. Half day, late traffic, extra work..." />
+          <label class="field-label" for="entryNote">Remarks (Column H — Syncs to Sheet)</label>
+          <input id="entryNote" class="note-input" type="text" placeholder="e.g. Half day, client visit, late traffic..." />
 
           <button id="saveEntryBtn" class="primary-btn" type="button">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
@@ -1517,6 +1569,17 @@
           <div class="kpi-val" id="kpiLate">0</div>
           <div class="kpi-sub" id="kpiLateSub">After 10:15 AM</div>
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-head" style="margin-bottom:10px">
+          <div>
+            <h2 class="card-title">Average Work Hours / Day</h2>
+            <p class="card-sub" id="avgHoursSub">Daily, Weekly, Monthly, Yearly &amp; All-Time averages (Present timed days)</p>
+          </div>
+          <span class="badge p" id="avgTargetBadge">Target 9h 30m</span>
+        </div>
+        <div class="avg-grid" id="avgHoursGrid"></div>
       </div>
 
       <div class="charts-grid">
@@ -1619,7 +1682,7 @@
         </div>
 
         <div class="filter-row">
-          <input id="histSearch" class="search-input" type="search" placeholder="Search date, day, note..." />
+          <input id="histSearch" class="search-input" type="search" placeholder="Search date, day, remarks..." />
           <select id="histMonth" class="select-input" aria-label="Filter by month">
             <option value="ALL">All Months</option>
           </select>
@@ -1637,6 +1700,7 @@
 
         <div class="table-count" id="histCount">Showing 0 entries</div>
         <div id="histList" class="recent-list"></div>
+        <div id="histLoadMoreWrap" class="load-more-wrap" style="display:none"><button id="histLoadMoreBtn" class="secondary-btn" type="button">Load more</button></div>
 
         <div class="export-row">
           <button id="exportCsvBtn" class="secondary-btn" type="button">Export CSV</button>
@@ -1777,7 +1841,7 @@
         <span class="help-text" style="margin:0">Clear locally cached browser entries (Google Sheet stays safe):</span>
         <button id="resetDataBtn" class="danger-btn" type="button">Clear Local Cache</button>
       </div>
-      <div style="text-align:center;padding-top:8px"><span class="version-tag">My Attendance PWA · v3.0</span></div>
+      <div style="text-align:center;padding-top:8px"><span class="version-tag">My Attendance PWA · v3.1</span></div>
     </div>
   </div>
 
@@ -1785,7 +1849,7 @@
 
   <script>
     const SEED_RECORDS = [];
-    const APPS_SCRIPT_CODE = "/**\n * My Attendance \u2014 Google Apps Script Web App Backend\n *\n * Setup (1 bar korte hobe):\n * 1. Open your \"My Attendance\" Google Sheet.\n * 2. Click Extensions \u2192 Apps Script.\n * 3. Delete any default code, paste this entire file, and press Save (Ctrl+S).\n * 4. Click Deploy \u2192 New deployment \u2192 Select type: Web app.\n * 5. Execute as: \"Me\" | Who has access: \"Anyone\".\n * 6. Click Deploy \u2192 Authorize access \u2192 Copy the Web App URL.\n * 7. Paste that URL into the My Attendance web app (Settings \u2192 Google Sheets Sync).\n *\n * Note: Optional secret token can be set below to protect your sheet.\n */\n\nconst SHEET_NAME = 'Present';\nconst TIMEZONE = 'Asia/Kolkata';\nconst SECRET_TOKEN = ''; // Recommended: set a private password here e.g. 'my-pin-9876'\n\nfunction jsonResponse_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction checkToken_(token) {\n  if (!SECRET_TOKEN) return true;\n  return String(token || '') === SECRET_TOKEN;\n}\n\nfunction formatDate_(val) {\n  if (!val) return '';\n  if (val instanceof Date && !isNaN(val.getTime())) {\n    return Utilities.formatDate(val, TIMEZONE, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s;\n  const parsed = new Date(s);\n  if (!isNaN(parsed.getTime())) {\n    return Utilities.formatDate(parsed, TIMEZONE, 'yyyy-MM-dd');\n  }\n  return '';\n}\n\nfunction formatTime_(val) {\n  if (val === '' || val === null || val === undefined) return '';\n  if (val instanceof Date && !isNaN(val.getTime())) {\n    return Utilities.formatDate(val, TIMEZONE, 'HH:mm');\n  }\n  if (typeof val === 'number') {\n    const mins = Math.round(((val % 1) + 1) % 1 * 24 * 60);\n    const clamped = mins >= 1440 ? 0 : mins;\n    const h = Math.floor(clamped / 60);\n    const m = clamped % 60;\n    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');\n  }\n  const s = String(val).trim();\n  const m24 = s.match(/^(\\d{1,2}):(\\d{2})$/);\n  if (m24) {\n    return String(Number(m24[1])).padStart(2, '0') + ':' + m24[2];\n  }\n  const m12 = s.match(/^(\\d{1,2}):(\\d{2})\\s*(am|pm)$/i);\n  if (m12) {\n    let h = Number(m12[1]);\n    const m = m12[2];\n    const ap = m12[3].toLowerCase();\n    if (ap === 'pm' && h < 12) h += 12;\n    if (ap === 'am' && h === 12) h = 0;\n    return String(h).padStart(2, '0') + ':' + m;\n  }\n  return '';\n}\n\nfunction getLastDateRow_(sheet) {\n  const maxR = Math.max(sheet.getLastRow(), 1);\n  const colA = sheet.getRange(1, 1, maxR, 1).getValues();\n  for (let i = colA.length - 1; i >= 1; i--) {\n    if (formatDate_(colA[i][0])) return i + 1;\n  }\n  return 1;\n}\n\nfunction getAllRecords_(sheet) {\n  const lastRow = getLastDateRow_(sheet);\n  if (lastRow < 2) return [];\n  const values = sheet.getRange(2, 1, lastRow - 1, 7).getValues();\n  const records = [];\n  for (let i = 0; i < values.length; i++) {\n    const row = values[i];\n    const date = formatDate_(row[0]);\n    if (!date) continue;\n    const day = String(row[1] || '').trim();\n    const box = row[2] === true || String(row[2]).toUpperCase() === 'TRUE';\n    const rawPa = String(row[3] || '').trim();\n    const inTime = formatTime_(row[4]);\n    const outTime = formatTime_(row[5]);\n\n    let status = '';\n    if (rawPa.toLowerCase() === 'sunday' || day === 'Sunday') {\n      status = 'Sunday';\n    } else if (rawPa.toLowerCase() === 'holiday') {\n      status = 'Holiday';\n    } else if (rawPa.toUpperCase() === 'P' || (box && !rawPa)) {\n      status = 'P';\n    } else if (rawPa.toUpperCase() === 'A') {\n      status = 'A';\n    } else if (rawPa) {\n      status = rawPa;\n    }\n\n    records.push({ date, day, box, status, inTime, outTime });\n  }\n  return records;\n}\n\nfunction toTimeStringForSheet_(hhmm) {\n  if (!hhmm) return '';\n  const parts = String(hhmm).split(':');\n  if (parts.length !== 2) return '';\n  const h = Number(parts[0]);\n  const m = Number(parts[1]);\n  if (isNaN(h) || isNaN(m)) return '';\n  const suffix = h >= 12 ? 'pm' : 'am';\n  const h12 = h % 12 === 0 ? 12 : h % 12;\n  return h12 + ':' + String(m).padStart(2, '0') + ' ' + suffix;\n}\n\nfunction upsertRecord_(sheet, entry) {\n  const targetDate = formatDate_(entry.date);\n  if (!targetDate) throw new Error('Invalid date: ' + entry.date);\n\n  const lastRow = getLastDateRow_(sheet);\n  let rowIndex = -1;\n\n  if (lastRow >= 2) {\n    const colA = sheet.getRange(2, 1, lastRow - 1, 1).getValues();\n    for (let i = 0; i < colA.length; i++) {\n      if (formatDate_(colA[i][0]) === targetDate) {\n        rowIndex = i + 2;\n        break;\n      }\n    }\n  }\n\n  const isNew = rowIndex === -1;\n  if (isNew) {\n    rowIndex = lastRow + 1;\n    const dParts = targetDate.split('-').map(Number);\n    const dateObj = new Date(dParts[0], dParts[1] - 1, dParts[2], 12, 0, 0);\n    sheet.getRange(rowIndex, 1).setValue(dateObj).setNumberFormat('d mmm yyyy');\n    sheet.getRange(rowIndex, 2).setFormula('=TEXT(A' + rowIndex + ',\"dddd\")');\n    sheet.getRange(rowIndex, 3).insertCheckboxes();\n  }\n\n  const status = String(entry.status || '').trim();\n  const isPresent = status === 'P';\n  const boxVal = isPresent;\n  const paVal = status === '' ? ' ' : status;\n  const inVal = isPresent ? toTimeStringForSheet_(entry.inTime) : '';\n  const outVal = isPresent ? toTimeStringForSheet_(entry.outTime) : '';\n\n  sheet.getRange(rowIndex, 3).setValue(boxVal);\n  sheet.getRange(rowIndex, 4).setValue(paVal);\n  sheet.getRange(rowIndex, 5).setValue(inVal);\n  sheet.getRange(rowIndex, 6).setValue(outVal);\n\n  // Keep Work Duration formula intact (Column G)\n  const gCell = sheet.getRange(rowIndex, 7);\n  if (!gCell.getFormula()) {\n    gCell.setFormula('=IF(AND(E' + rowIndex + '<>\"\",F' + rowIndex + '<>\"\"),F' + rowIndex + '-E' + rowIndex + ',0)');\n  }\n\n  // Keep Running Total formula (Column R) synced with existing pattern if row 2+\n  if (isNew && rowIndex > 2) {\n    const rPrev = sheet.getRange(rowIndex - 1, 18);\n    if (rPrev.getFormula()) {\n      sheet.getRange(rowIndex, 18).setFormula('=R' + (rowIndex - 1) + '+G' + rowIndex);\n    }\n  }\n\n  return { rowIndex, date: targetDate, isNew };\n}\n\nfunction doGet(e) {\n  try {\n    const token = e && e.parameter ? e.parameter.token : '';\n    if (!checkToken_(token)) {\n      return jsonResponse_({ ok: false, error: 'Invalid secret token' });\n    }\n    const ss = SpreadsheetApp.getActiveSpreadsheet();\n    const sheet = ss.getSheetByName(SHEET_NAME);\n    if (!sheet) {\n      return jsonResponse_({ ok: false, error: 'Tab \"' + SHEET_NAME + '\" not found' });\n    }\n    const records = getAllRecords_(sheet);\n    return jsonResponse_({\n      ok: true,\n      spreadsheetName: ss.getName(),\n      sheetName: SHEET_NAME,\n      count: records.length,\n      syncedAt: new Date().toISOString(),\n      records: records\n    });\n  } catch (err) {\n    return jsonResponse_({ ok: false, error: err.message });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  lock.waitLock(10000);\n  try {\n    const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n    if (!checkToken_(payload.token)) {\n      return jsonResponse_({ ok: false, error: 'Invalid secret token' });\n    }\n    const ss = SpreadsheetApp.getActiveSpreadsheet();\n    const sheet = ss.getSheetByName(SHEET_NAME);\n    if (!sheet) {\n      return jsonResponse_({ ok: false, error: 'Tab \"' + SHEET_NAME + '\" not found' });\n    }\n\n    const action = payload.action || 'save';\n    if (action === 'save') {\n      const res = upsertRecord_(sheet, payload.entry || payload);\n      return jsonResponse_({ ok: true, action: 'save', result: res });\n    }\n    if (action === 'bulkSave' && Array.isArray(payload.entries)) {\n      const results = payload.entries.map(function (entry) {\n        return upsertRecord_(sheet, entry);\n      });\n      return jsonResponse_({ ok: true, action: 'bulkSave', count: results.length, results: results });\n    }\n    return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });\n  } catch (err) {\n    return jsonResponse_({ ok: false, error: err.message });\n  } finally {\n    lock.releaseLock();\n  }\n}\n";
+    const APPS_SCRIPT_CODE = "/**\n * My Attendance \u2014 Google Apps Script Web App Backend (v3.1)\n *\n * Columns (Present tab):\n *   A: DATE | B: DAY | C: BOX | D: P/A | E: IN TIME | F: OUT TIME | G: Work Duration | H: Remarks\n *\n * Setup / Update:\n * 1. Open your Google Sheet -> Extensions -> Apps Script.\n * 2. Replace Code.gs with this code.\n * 3. Put your private password on line 19 (const SECRET_TOKEN = '...';) \u2014 ONLY ONCE!\n * 4. Save (Ctrl+S).\n * 5. Deploy -> Manage deployments -> Edit (pencil) -> Version: \"New version\" -> Deploy!\n *    (Using \"New version\" keeps your exact same Web App URL!)\n */\n\nconst SHEET_NAME = 'Present';\nconst TIMEZONE = 'Asia/Kolkata';\nconst SECRET_TOKEN = ''; // Recommended: set your private password here e.g. 'my-secret-9876'\nconst ALLOWED_STATUSES = { 'P': true, 'A': true, 'Holiday': true, 'Sunday': true, '': true };\n\nfunction jsonResponse_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction checkToken_(token) {\n  if (!SECRET_TOKEN) return true;\n  const a = String(token || '');\n  const b = String(SECRET_TOKEN);\n  // Constant-time-style comparison\n  let diff = a.length ^ b.length;\n  const len = Math.max(a.length, b.length);\n  for (let i = 0; i < len; i++) {\n    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);\n  }\n  return diff === 0;\n}\n\nfunction formatDate_(val) {\n  if (!val) return '';\n  if (val instanceof Date && !isNaN(val.getTime())) {\n    return Utilities.formatDate(val, TIMEZONE, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s;\n  const parsed = new Date(s);\n  if (!isNaN(parsed.getTime())) {\n    return Utilities.formatDate(parsed, TIMEZONE, 'yyyy-MM-dd');\n  }\n  return '';\n}\n\nfunction formatTime_(val) {\n  if (val === '' || val === null || val === undefined) return '';\n  if (val instanceof Date && !isNaN(val.getTime())) {\n    return Utilities.formatDate(val, TIMEZONE, 'HH:mm');\n  }\n  if (typeof val === 'number') {\n    const mins = Math.round(((val % 1) + 1) % 1 * 24 * 60);\n    const clamped = mins >= 1440 ? 0 : mins;\n    const h = Math.floor(clamped / 60);\n    const m = clamped % 60;\n    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');\n  }\n  const s = String(val).trim();\n  const m24 = s.match(/^(\\d{1,2}):(\\d{2})$/);\n  if (m24) return String(Number(m24[1])).padStart(2, '0') + ':' + m24[2];\n  const m12 = s.match(/^(\\d{1,2}):(\\d{2})\\s*(am|pm)$/i);\n  if (m12) {\n    let h = Number(m12[1]);\n    const ap = m12[3].toLowerCase();\n    if (ap === 'pm' && h < 12) h += 12;\n    if (ap === 'am' && h === 12) h = 0;\n    return String(h).padStart(2, '0') + ':' + m12[2];\n  }\n  return '';\n}\n\nfunction toTimeStringForSheet_(hhmm) {\n  if (!hhmm) return '';\n  const parts = String(hhmm).split(':');\n  if (parts.length !== 2) return '';\n  const h = Number(parts[0]);\n  const m = Number(parts[1]);\n  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return '';\n  const suffix = h >= 12 ? 'pm' : 'am';\n  const h12 = h % 12 === 0 ? 12 : h % 12;\n  return h12 + ':' + String(m).padStart(2, '0') + ' ' + suffix;\n}\n\nfunction getLastDateRow_(sheet) {\n  const maxR = Math.max(sheet.getLastRow(), 1);\n  const colA = sheet.getRange(1, 1, maxR, 1).getValues();\n  for (let i = colA.length - 1; i >= 1; i--) {\n    if (formatDate_(colA[i][0])) return i + 1;\n  }\n  return 1;\n}\n\nfunction ensureRemarksHeader_(sheet) {\n  const h1 = sheet.getRange(1, 8);\n  if (!String(h1.getValue() || '').trim()) {\n    h1.setValue('Remarks');\n  }\n}\n\nfunction sanitizeRemarks_(val) {\n  const s = String(val || '').trim().slice(0, 500);\n  // Prevent formula injection inside Google Sheets\n  if (/^[=+\\-@\\t\\r]/.test(s)) return \"'\" + s;\n  return s;\n}\n\nfunction getAllRecords_(sheet) {\n  const lastRow = getLastDateRow_(sheet);\n  if (lastRow < 2) return [];\n  const values = sheet.getRange(2, 1, lastRow - 1, 8).getValues();\n  const records = [];\n  for (let i = 0; i < values.length; i++) {\n    const row = values[i];\n    const date = formatDate_(row[0]);\n    if (!date) continue;\n    const day = String(row[1] || '').trim();\n    const box = row[2] === true || String(row[2]).toUpperCase() === 'TRUE';\n    const rawPa = String(row[3] || '').trim();\n    const inTime = formatTime_(row[4]);\n    const outTime = formatTime_(row[5]);\n    const remarks = String(row[7] || '').trim();\n\n    let status = '';\n    if (rawPa.toLowerCase() === 'sunday' || day === 'Sunday') {\n      status = 'Sunday';\n    } else if (rawPa.toLowerCase() === 'holiday') {\n      status = 'Holiday';\n    } else if (rawPa.toUpperCase() === 'P' || (box && !rawPa)) {\n      status = 'P';\n    } else if (rawPa.toUpperCase() === 'A') {\n      status = 'A';\n    } else if (rawPa) {\n      status = rawPa;\n    }\n\n    records.push({ date, day, box, status, inTime, outTime, remarks });\n  }\n  return records;\n}\n\nfunction upsertRecord_(sheet, entry, cachedDates) {\n  const targetDate = formatDate_(entry.date);\n  if (!targetDate) throw new Error('Invalid date: ' + entry.date);\n\n  const status = String(entry.status || '').trim();\n  if (!ALLOWED_STATUSES[status]) {\n    throw new Error('Invalid status: ' + status);\n  }\n\n  let rowIndex = -1;\n  if (cachedDates && cachedDates.map[targetDate]) {\n    rowIndex = cachedDates.map[targetDate];\n  } else if (!cachedDates) {\n    const lastRow = getLastDateRow_(sheet);\n    if (lastRow >= 2) {\n      const colA = sheet.getRange(2, 1, lastRow - 1, 1).getValues();\n      for (let i = 0; i < colA.length; i++) {\n        if (formatDate_(colA[i][0]) === targetDate) {\n          rowIndex = i + 2;\n          break;\n        }\n      }\n    }\n  }\n\n  const isNew = rowIndex === -1;\n  if (isNew) {\n    rowIndex = (cachedDates ? cachedDates.lastRow : getLastDateRow_(sheet)) + 1;\n    if (cachedDates) {\n      cachedDates.lastRow = rowIndex;\n      cachedDates.map[targetDate] = rowIndex;\n    }\n    const dParts = targetDate.split('-').map(Number);\n    const dateObj = new Date(dParts[0], dParts[1] - 1, dParts[2], 12, 0, 0);\n    sheet.getRange(rowIndex, 1).setValue(dateObj).setNumberFormat('d mmm yyyy');\n    sheet.getRange(rowIndex, 2).setFormula('=TEXT(A' + rowIndex + ',\"dddd\")');\n    sheet.getRange(rowIndex, 3).insertCheckboxes();\n  }\n\n  const isPresent = status === 'P';\n  const boxVal = isPresent;\n  const paVal = status === '' ? ' ' : status;\n  const inVal = isPresent ? toTimeStringForSheet_(entry.inTime) : '';\n  const outVal = isPresent ? toTimeStringForSheet_(entry.outTime) : '';\n  const remarksVal = sanitizeRemarks_(entry.remarks !== undefined ? entry.remarks : entry.note);\n\n  // Batch write C:F in a single Sheets API call for speed\n  sheet.getRange(rowIndex, 3, 1, 4).setValues([[boxVal, paVal, inVal, outVal]]);\n  // Write Column H (Remarks) without touching Column G formula\n  sheet.getRange(rowIndex, 8).setValue(remarksVal);\n\n  // Preserve Work Duration formula (Column G)\n  const gCell = sheet.getRange(rowIndex, 7);\n  if (!gCell.getFormula()) {\n    gCell.setFormula('=IF(AND(E' + rowIndex + '<>\"\",F' + rowIndex + '<>\"\"),F' + rowIndex + '-E' + rowIndex + ',0)');\n  }\n\n  // Keep Running Total formula (Column R) synced on new rows\n  if (isNew && rowIndex > 2) {\n    const rPrev = sheet.getRange(rowIndex - 1, 18);\n    if (rPrev.getFormula()) {\n      sheet.getRange(rowIndex, 18).setFormula('=R' + (rowIndex - 1) + '+G' + rowIndex);\n    }\n  }\n\n  return { rowIndex, date: targetDate, isNew };\n}\n\nfunction listResponse_(ss, sheet) {\n  const records = getAllRecords_(sheet);\n  return jsonResponse_({\n    ok: true,\n    version: '3.1',\n    spreadsheetName: ss.getName(),\n    sheetName: SHEET_NAME,\n    count: records.length,\n    syncedAt: new Date().toISOString(),\n    records: records\n  });\n}\n\nfunction doGet(e) {\n  try {\n    const token = e && e.parameter ? e.parameter.token : '';\n    if (!checkToken_(token)) {\n      return jsonResponse_({ ok: false, error: 'Invalid secret token' });\n    }\n    const ss = SpreadsheetApp.getActiveSpreadsheet();\n    const sheet = ss.getSheetByName(SHEET_NAME);\n    if (!sheet) {\n      return jsonResponse_({ ok: false, error: 'Tab \"' + SHEET_NAME + '\" not found' });\n    }\n    return listResponse_(ss, sheet);\n  } catch (err) {\n    return jsonResponse_({ ok: false, error: err.message });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  lock.waitLock(10000);\n  try {\n    const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n    if (!checkToken_(payload.token)) {\n      return jsonResponse_({ ok: false, error: 'Invalid secret token' });\n    }\n    const ss = SpreadsheetApp.getActiveSpreadsheet();\n    const sheet = ss.getSheetByName(SHEET_NAME);\n    if (!sheet) {\n      return jsonResponse_({ ok: false, error: 'Tab \"' + SHEET_NAME + '\" not found' });\n    }\n\n    const action = payload.action || 'save';\n    // Secure POST read (keeps SECRET_TOKEN out of URL query strings)\n    if (action === 'list') {\n      return listResponse_(ss, sheet);\n    }\n\n    ensureRemarksHeader_(sheet);\n\n    if (action === 'save') {\n      const res = upsertRecord_(sheet, payload.entry || payload, null);\n      return jsonResponse_({ ok: true, action: 'save', result: res });\n    }\n    if (action === 'bulkSave' && Array.isArray(payload.entries)) {\n      const lastRow = getLastDateRow_(sheet);\n      const map = {};\n      if (lastRow >= 2) {\n        const colA = sheet.getRange(2, 1, lastRow - 1, 1).getValues();\n        for (let i = 0; i < colA.length; i++) {\n          const dt = formatDate_(colA[i][0]);\n          if (dt) map[dt] = i + 2;\n        }\n      }\n      const cache = { lastRow: lastRow, map: map };\n      const results = payload.entries.map(function (entry) {\n        return upsertRecord_(sheet, entry, cache);\n      });\n      return jsonResponse_({ ok: true, action: 'bulkSave', count: results.length, results: results });\n    }\n    return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });\n  } catch (err) {\n    return jsonResponse_({ ok: false, error: err.message });\n  } finally {\n    lock.releaseLock();\n  }\n}\n";
 
     const STORAGE_KEYS = {
       records: 'my_attendance_records_v1',
@@ -1818,6 +1882,7 @@
       histFilter: 'ALL',
       histMonth: 'ALL',
       histSearch: '',
+      histLimit: 50,
       selectedStatus: 'P',
       selectedCalDate: null
     };
@@ -1900,6 +1965,27 @@
       const [y, m] = ym.split('-').map(Number);
       return `${MONTHS_FULL[m - 1]} ${y}`;
     }
+    async function fetchWithTimeout(url, opts = {}, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...opts, signal: controller.signal });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error('Request timed out (slow network)');
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    function csvCell(val) {
+      let s = String(val === null || val === undefined ? '' : val);
+      // Prevent spreadsheet formula injection on CSV open
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
     function escapeHtml(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -1948,6 +2034,7 @@
     }
     function upsertLocal(entry) {
       const idx = state.records.findIndex(r => r.date === entry.date);
+      const rem = String(entry.remarks !== undefined ? entry.remarks : (entry.note || '')).trim();
       const clean = {
         date: entry.date,
         day: getDayName(entry.date),
@@ -1955,7 +2042,8 @@
         status: entry.status,
         inTime: entry.status === 'P' ? (entry.inTime || '') : '',
         outTime: entry.status === 'P' ? (entry.outTime || '') : '',
-        note: entry.note || ''
+        remarks: rem,
+        note: rem
       };
       if (idx >= 0) state.records[idx] = clean;
       else state.records.push(clean);
@@ -1993,15 +2081,15 @@
     async function pushEntryToSheet(entry) {
       if (!state.settings.scriptUrl) return { synced: false, reason: 'no-url' };
       try {
-        const res = await fetch(state.settings.scriptUrl, {
+        const res = await fetchWithTimeout(state.settings.scriptUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'save',
             token: state.settings.scriptToken || '',
-            entry
+            entry: { ...entry, remarks: entry.remarks !== undefined ? entry.remarks : (entry.note || '') }
           })
-        });
+        }, 12000);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Sheet write failed');
         localStorage.setItem(STORAGE_KEYS.lastSync, new Date().toISOString());
@@ -2020,23 +2108,66 @@
       if (spinBtn) spinBtn.classList.add('spinning');
       if (!silent) showToast('Syncing from Google Sheet...');
       try {
-        const sep = state.settings.scriptUrl.includes('?') ? '&' : '?';
-        const url = state.settings.scriptToken
-          ? `${state.settings.scriptUrl}${sep}token=${encodeURIComponent(state.settings.scriptToken)}`
-          : state.settings.scriptUrl;
-        const res = await fetch(url, { cache: 'no-store' });
-        const data = await res.json();
+        // Prefer secure POST body (keeps SECRET_TOKEN out of URL logs)
+        let data = null;
+        try {
+          const postRes = await fetchWithTimeout(state.settings.scriptUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'list',
+              token: state.settings.scriptToken || ''
+            })
+          }, 12000);
+          const postJson = await postRes.json();
+          if (postJson && postJson.ok && Array.isArray(postJson.records)) {
+            data = postJson;
+          } else if (postJson && String(postJson.error || '').toLowerCase().includes('token')) {
+            throw new Error(postJson.error);
+          }
+        } catch (postErr) {
+          if (String(postErr.message || '').toLowerCase().includes('token')) throw postErr;
+          // Fallback to GET if user hasn't redeployed Code.gs v3.1 yet
+        }
+
+        if (!data) {
+          const sep = state.settings.scriptUrl.includes('?') ? '&' : '?';
+          const url = state.settings.scriptToken
+            ? `${state.settings.scriptUrl}${sep}token=${encodeURIComponent(state.settings.scriptToken)}`
+            : state.settings.scriptUrl;
+          const res = await fetchWithTimeout(url, { cache: 'no-store' }, 12000);
+          data = await res.json();
+        }
+
         if (!data.ok) throw new Error(data.error || 'Could not read sheet');
         if (Array.isArray(data.records)) {
+          // Keep existing local notes ONLY when backend didn't supply a remarks field
           const noteMap = {};
-          state.records.forEach(r => { if (r.note) noteMap[r.date] = r.note; });
-          state.records = data.records.map(r => ({ ...r, note: noteMap[r.date] || '' }));
+          state.records.forEach(r => {
+            const existingRem = r.remarks !== undefined ? r.remarks : (r.note || '');
+            if (existingRem) noteMap[r.date] = existingRem;
+          });
+          const mergedMap = {};
+          data.records.forEach(r => {
+            const hasRemarksField = Object.prototype.hasOwnProperty.call(r, 'remarks');
+            const rem = hasRemarksField ? String(r.remarks || '').trim() : (noteMap[r.date] || '');
+            mergedMap[r.date] = { ...r, remarks: rem, note: rem };
+          });
+          // Protect unsynced offline edits in state.pending from being overwritten!
+          state.pending.forEach(p => {
+            const rem = p.remarks !== undefined ? p.remarks : (p.note || '');
+            mergedMap[p.date] = { ...p, remarks: rem, note: rem };
+          });
+          state.records = Object.values(mergedMap).sort((a, b) => a.date.localeCompare(b.date));
           persistRecords();
           localStorage.setItem(STORAGE_KEYS.lastSync, new Date().toISOString());
           updateSyncPill();
           renderAll();
           loadDateIntoForm(document.getElementById('entryDate').value);
-          if (!silent) showToast(`Synced ${data.records.length} rows from Sheet!`, 'success');
+          if (!silent) {
+            const pNote = state.pending.length ? ` (${state.pending.length} local pending kept)` : '';
+            showToast(`Synced ${data.records.length} rows!${pNote}`, 'success');
+          }
         }
       } catch (err) {
         if (!silent) showToast(`Sync failed: ${err.message}`, 'warn');
@@ -2056,15 +2187,15 @@
       }
       showToast(`Pushing ${state.pending.length} pending entries...`);
       try {
-        const res = await fetch(state.settings.scriptUrl, {
+        const res = await fetchWithTimeout(state.settings.scriptUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'bulkSave',
             token: state.settings.scriptToken || '',
-            entries: state.pending
+            entries: state.pending.map(p => ({ ...p, remarks: p.remarks !== undefined ? p.remarks : (p.note || '') }))
           })
-        });
+        }, 15000);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Bulk sync failed');
         state.pending = [];
@@ -2145,7 +2276,7 @@
         setStatusUI(rec.status);
         document.getElementById('entryIn').value = rec.inTime || '10:00';
         document.getElementById('entryOut').value = rec.outTime || '19:30';
-        document.getElementById('entryNote').value = rec.note || '';
+        document.getElementById('entryNote').value = rec.remarks !== undefined ? rec.remarks : (rec.note || '');
         const cls = rec.status === 'P' ? 'p' : rec.status === 'A' ? 'a' : rec.status === 'Holiday' ? 'h' : 's';
         badge.className = 'badge ' + cls;
         badge.textContent = `Logged: ${rec.status}`;
@@ -2156,7 +2287,7 @@
         document.getElementById('entryIn').value = state.settings.shiftStart || '10:00';
         const targetEnd = minsToHHMM((timeToMins(state.settings.shiftStart || '10:00') || 600) + Number(state.settings.targetMin || 570));
         document.getElementById('entryOut').value = targetEnd;
-        document.getElementById('entryNote').value = rec ? (rec.note || '') : '';
+        document.getElementById('entryNote').value = rec ? (rec.remarks !== undefined ? rec.remarks : (rec.note || '')) : '';
         badge.className = 'badge neutral';
         badge.textContent = 'Not Logged';
         hint.textContent = 'Ready to record new entry';
@@ -2198,28 +2329,29 @@
       const dur = r.status === 'P' ? calcDuration(r.inTime, r.outTime) : null;
       const late = isLateEntry(r);
       const diff = dur !== null ? dur - Number(state.settings.targetMin || 570) : 0;
-      let metaText = r.day;
+      const rem = r.remarks !== undefined ? r.remarks : (r.note || '');
+      let metaText = escapeHtml(r.day);
       if (r.status === 'P') {
-        metaText = r.inTime && r.outTime ? `${format12h(r.inTime)} → ${format12h(r.outTime)}` : 'Time missing';
+        metaText = r.inTime && r.outTime ? `${escapeHtml(format12h(r.inTime))} → ${escapeHtml(format12h(r.outTime))}` : 'Time missing';
       }
-      if (r.note) metaText += ` · ${escapeHtml(r.note)}`;
+      if (rem) metaText += ` · ${escapeHtml(rem)}`;
       let tag = '';
       if (late) tag = `<span class="badge late">Late</span>`;
-      else if (dur !== null && diff >= 20) tag = `<span class="badge ot">+${formatDurShort(diff)}</span>`;
-      else if (dur !== null && diff <= -20) tag = `<span class="badge short">-${formatDurShort(Math.abs(diff))}</span>`;
+      else if (dur !== null && diff >= 20) tag = `<span class="badge ot">+${escapeHtml(formatDurShort(diff))}</span>`;
+      else if (dur !== null && diff <= -20) tag = `<span class="badge short">-${escapeHtml(formatDurShort(Math.abs(diff)))}</span>`;
       return `
-        <button type="button" class="log-item" data-edit-date="${r.date}">
+        <button type="button" class="log-item" data-edit-date="${escapeHtml(r.date)}">
           <div class="log-left">
             <div class="log-date">
-              <span>${formatDisplayDate(r.date)}</span>
+              <span>${escapeHtml(formatDisplayDate(r.date))}</span>
               <span class="badge ${cls}">${escapeHtml(r.status || 'Blank')}</span>
               ${tag}
             </div>
             <div class="log-meta">${metaText}</div>
           </div>
           <div class="log-right">
-            <span class="log-dur">${dur !== null ? formatDur(dur) : '—'}</span>
-            <span style="font-size:10.5px;color:var(--ink-4)">${r.day.slice(0,3)}</span>
+            <span class="log-dur">${dur !== null ? escapeHtml(formatDur(dur)) : '—'}</span>
+            <span style="font-size:10.5px;color:var(--ink-4)">${escapeHtml((r.day || '').slice(0,3))}</span>
           </div>
         </button>`;
     }
@@ -2246,7 +2378,7 @@
         return;
       }
 
-      const entry = upsertLocal({ date, status, inTime, outTime, note });
+      const entry = upsertLocal({ date, status, inTime, outTime, remarks: note, note });
       const btn = document.getElementById('saveEntryBtn');
       btn.disabled = true;
 
@@ -2333,6 +2465,7 @@
       const graceTime = minsToHHMM((timeToMins(state.settings.shiftStart) || 600) + Number(state.settings.graceMin || 0));
       document.getElementById('kpiLateSub').textContent = `After ${format12h(graceTime)}`;
       document.getElementById('trendMeta').textContent = `Target ${formatDur(Number(state.settings.targetMin || 570))}/day`;
+      renderAvgHoursCard();
       document.getElementById('avgInOutSub').textContent =
         `Avg IN ${avgIn !== null ? format12h(minsToHHMM(avgIn)) : '—'} · Avg OUT ${avgOut !== null ? format12h(minsToHHMM(avgOut)) : '—'}`;
 
@@ -2358,6 +2491,77 @@
 
       // Records & streaks
       renderHighlights(filtered, timed);
+    }
+
+
+    function renderAvgHoursCard() {
+      const grid = document.getElementById('avgHoursGrid');
+      const targetBadge = document.getElementById('avgTargetBadge');
+      const targetMin = Number(state.settings.targetMin || 570);
+      if (targetBadge) targetBadge.textContent = `Target ${formatDur(targetMin)}`;
+
+      const allTimed = state.records
+        .filter(r => r.status === 'P')
+        .map(r => ({ ...r, dur: calcDuration(r.inTime, r.outTime) }))
+        .filter(r => r.dur !== null && r.dur > 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (!allTimed.length) {
+        grid.innerHTML = ['Day','Week','Month','Year','All Time'].map((label, idx) => `
+          <div class="avg-box${idx === 4 ? ' highlight' : ''}">
+            <div class="al">${label}</div>
+            <div class="av">—</div>
+            <div class="as">No timed rows yet</div>
+          </div>`).join('');
+        return;
+      }
+
+      // Use today if logged, otherwise latest logged timed day as reference
+      const tIso = todayISO();
+      const refRec = allTimed.find(r => r.date === tIso) || allTimed[allTimed.length - 1];
+      const refDate = parseISO(refRec.date);
+
+      // Mon–Sun week containing refDate
+      const dow = refDate.getDay(); // 0=Sun..6=Sat
+      const mondayOffset = dow === 0 ? -6 : 1 - dow;
+      const weekStart = new Date(refDate); weekStart.setDate(refDate.getDate() + mondayOffset);
+      const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 6);
+      const wsIso = `${weekStart.getFullYear()}-${pad2(weekStart.getMonth()+1)}-${pad2(weekStart.getDate())}`;
+      const weIso = `${weekEnd.getFullYear()}-${pad2(weekEnd.getMonth()+1)}-${pad2(weekEnd.getDate())}`;
+
+      const ym = monthKey(refRec.date);
+      const yr = refRec.date.slice(0, 4);
+
+      const calcBucket = (rows) => {
+        if (!rows.length) return { avg: 0, totalHrs: 0, cnt: 0 };
+        const tot = rows.reduce((acc, r) => acc + r.dur, 0);
+        return { avg: tot / rows.length, totalHrs: tot / 60, cnt: rows.length };
+      };
+
+      const weekRows = allTimed.filter(r => r.date >= wsIso && r.date <= weIso);
+      const monthRows = allTimed.filter(r => monthKey(r.date) === ym);
+      const yearRows = allTimed.filter(r => r.date.slice(0, 4) === yr);
+
+      const bW = calcBucket(weekRows);
+      const bM = calcBucket(monthRows);
+      const bY = calcBucket(yearRows);
+      const bA = calcBucket(allTimed);
+
+      const dayLabel = refRec.date === tIso ? 'Today' : 'Latest Day';
+      const cards = [
+        { label: dayLabel, val: formatDur(refRec.dur), sub: formatDisplayDate(refRec.date), hi: false },
+        { label: 'This Week', val: bW.cnt ? formatDur(bW.avg) : '—', sub: `${Math.round(bW.totalHrs)}h total · ${bW.cnt}d`, hi: false },
+        { label: monthLabelFull(ym).split(' ')[0] + ' Month', val: bM.cnt ? formatDur(bM.avg) : '—', sub: `${Math.round(bM.totalHrs)}h total · ${bM.cnt}d`, hi: false },
+        { label: `Year ${yr}`, val: bY.cnt ? formatDur(bY.avg) : '—', sub: `${Math.round(bY.totalHrs).toLocaleString()}h total · ${bY.cnt}d`, hi: false },
+        { label: 'All Time Avg / Day', val: formatDur(bA.avg), sub: `${Math.round(bA.totalHrs).toLocaleString()}h total · ${bA.cnt} days`, hi: true }
+      ];
+
+      grid.innerHTML = cards.map(c => `
+        <div class="avg-box${c.hi ? ' highlight' : ''}">
+          <div class="al">${escapeHtml(c.label)}</div>
+          <div class="av">${escapeHtml(c.val)}</div>
+          <div class="as">${escapeHtml(c.sub)}</div>
+        </div>`).join('');
     }
 
     function renderMonthlyBars(months) {
@@ -2587,9 +2791,9 @@
           if (rec && rec.status === 'P') {
             const dur = calcDuration(rec.inTime, rec.outTime);
             document.getElementById('calDetailMeta').textContent =
-              `Present · ${format12h(rec.inTime)} → ${format12h(rec.outTime)} · ${dur !== null ? formatDur(dur) : 'No time'}${rec.note ? ' · ' + rec.note : ''}`;
+              `Present · ${format12h(rec.inTime)} → ${format12h(rec.outTime)} · ${dur !== null ? formatDur(dur) : 'No time'}${(rec.remarks || rec.note) ? ' · ' + (rec.remarks || rec.note) : ''}`;
           } else if (rec && rec.status) {
-            document.getElementById('calDetailMeta').textContent = `${rec.status}${rec.note ? ' · ' + rec.note : ''}`;
+            document.getElementById('calDetailMeta').textContent = `${rec.status}${(rec.remarks || rec.note) ? ' · ' + (rec.remarks || rec.note) : ''}`;
           } else {
             document.getElementById('calDetailMeta').textContent = 'Not logged yet. Tap Edit Entry to add.';
           }
@@ -2623,30 +2827,40 @@
             if (d === null || d > Number(state.settings.targetMin || 570) - 15) return false;
           }
           if (q) {
-            const hay = `${r.date} ${formatDisplayDate(r.date)} ${r.day} ${r.status} ${r.note || ''}`.toLowerCase();
+            const rem = r.remarks !== undefined ? r.remarks : (r.note || '');
+            const hay = `${r.date} ${formatDisplayDate(r.date)} ${r.day} ${r.status} ${rem}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
         });
 
-      document.getElementById('histCount').textContent = `Showing ${list.length} of ${state.records.length} entries`;
-      document.getElementById('histList').innerHTML = list.length
-        ? list.map(renderLogItemHTML).join('')
+      const shown = list.slice(0, state.histLimit);
+      document.getElementById('histCount').textContent = `Showing ${shown.length} of ${list.length} matching (${state.records.length} total)`;
+      document.getElementById('histList').innerHTML = shown.length
+        ? shown.map(renderLogItemHTML).join('')
         : `<div class="help-text" style="text-align:center;padding:24px 0">No matching entries found.</div>`;
+      const moreWrap = document.getElementById('histLoadMoreWrap');
+      const moreBtn = document.getElementById('histLoadMoreBtn');
+      if (moreWrap && moreBtn) {
+        const remCount = list.length - shown.length;
+        moreWrap.style.display = remCount > 0 ? 'flex' : 'none';
+        moreBtn.textContent = `Load more (${remCount} left)`;
+      }
       bindLogItemClicks(document.getElementById('histList'));
     }
 
     function exportCSV() {
-      const header = 'DATE,DAY,BOX,P/A,IN TIME,OUT TIME,Work Duration';
+      const header = 'DATE,DAY,BOX,P/A,IN TIME,OUT TIME,Work Duration,Remarks';
       const rows = [...state.records].sort((a, b) => a.date.localeCompare(b.date)).map(r => {
         const d = r.status === 'P' ? calcDuration(r.inTime, r.outTime) : 0;
         const durStr = d ? `${Math.floor(d / 60)}:${pad2(d % 60)}:00` : '0:00:00';
         const inStr = r.status === 'P' && r.inTime ? format12h(r.inTime).toLowerCase() : '';
         const outStr = r.status === 'P' && r.outTime ? format12h(r.outTime).toLowerCase() : '';
-        return `${formatDisplayDate(r.date)},${r.day},${r.status === 'P' ? 'TRUE' : 'FALSE'},${r.status},${inStr},${outStr},${durStr}`;
+        const rem = r.remarks !== undefined ? r.remarks : (r.note || '');
+        return [formatDisplayDate(r.date), r.day, r.status === 'P' ? 'TRUE' : 'FALSE', r.status, inStr, outStr, durStr, rem].map(csvCell).join(',');
       });
       downloadFile('My_Attendance_Export.csv', [header, ...rows].join('\n'), 'text/csv');
-      showToast('CSV exported!', 'success');
+      showToast('CSV exported (with Remarks)!', 'success');
     }
 
     function exportJSON() {
@@ -2750,18 +2964,20 @@
 
       // History filters
       document.getElementById('histSearch').addEventListener('input', e => {
-        state.histSearch = e.target.value; renderHistory();
+        state.histSearch = e.target.value; state.histLimit = 50; renderHistory();
       });
       document.getElementById('histMonth').addEventListener('change', e => {
-        state.histMonth = e.target.value; renderHistory();
+        state.histMonth = e.target.value; state.histLimit = 50; renderHistory();
       });
       document.querySelectorAll('#histStatusPills button').forEach(btn => {
         btn.addEventListener('click', () => {
           state.histFilter = btn.dataset.filter;
+          state.histLimit = 50;
           document.querySelectorAll('#histStatusPills button').forEach(b => b.classList.toggle('active', b === btn));
           renderHistory();
         });
       });
+      document.getElementById('histLoadMoreBtn').addEventListener('click', () => { state.histLimit += 50; renderHistory(); });
       document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
       document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
       document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('importJsonFile').click());
@@ -2883,7 +3099,9 @@
       pinLength: 4,
       salt: '',
       bioCredId: '',
-      lockOnHide: true
+      lockOnHide: true,
+      failCount: 0,
+      lockUntil: 0
     };
     let enteredPin = '';
     let isLocked = false;
@@ -2974,12 +3192,44 @@
       document.getElementById('appLockScreen').classList.remove('open');
     }
 
+    let lockoutTimer = null;
+    function checkPinCooldown() {
+      const remainMs = (lockState.lockUntil || 0) - Date.now();
+      if (remainMs <= 0) return false;
+      const secs = Math.ceil(remainMs / 1000);
+      document.getElementById('lockError').textContent = `Too many wrong tries. Wait ${secs}s.`;
+      clearTimeout(lockoutTimer);
+      lockoutTimer = setTimeout(() => {
+        if (!checkPinCooldown() && isLocked) {
+          document.getElementById('lockError').textContent = '';
+        }
+      }, 1000);
+      return true;
+    }
+
     async function verifyEnteredPin() {
+      if (checkPinCooldown()) {
+        enteredPin = '';
+        renderPinDots();
+        return;
+      }
       const h = await hashPin(enteredPin, lockState.salt);
       if (h === lockState.pinHash) {
+        lockState.failCount = 0;
+        lockState.lockUntil = 0;
+        saveLockConfig();
         hideLockScreen();
       } else {
-        document.getElementById('lockError').textContent = 'Wrong PIN. Try again.';
+        lockState.failCount = (lockState.failCount || 0) + 1;
+        if (lockState.failCount >= 5) {
+          lockState.lockUntil = Date.now() + 30000;
+          lockState.failCount = 0;
+          saveLockConfig();
+          checkPinCooldown();
+        } else {
+          saveLockConfig();
+          document.getElementById('lockError').textContent = `Wrong PIN (${5 - lockState.failCount} tries left).`;
+        }
         const dots = document.getElementById('pinDots');
         dots.classList.remove('shake');
         void dots.offsetWidth;
@@ -3119,6 +3369,7 @@
           renderPinDots();
           return;
         }
+        if (checkPinCooldown()) return;
         if (enteredPin.length < (lockState.pinLength || 4)) {
           enteredPin += key;
           renderPinDots();
@@ -3242,7 +3493,7 @@
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('New update ready — reopening loads v3.0!', 'success');
+              showToast('New update ready — reopening loads v3.1!', 'success');
             }
           });
         });
