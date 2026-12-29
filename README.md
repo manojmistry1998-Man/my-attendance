@@ -21,8 +21,8 @@ Mobile-first daily attendance tracker & analytics dashboard powered by **Google 
 Share this repo URL (or upload `index.html`, `manifest.json`, `sw.js`, and your `Code.gs`), **never** paste your real Apps Script Web App URL or `SECRET_TOKEN`, and ask:
 
 ```text
-This is my installable PWA attendance tracker ("My Attendance" v3.1) hosted on GitHub Pages with zero personal data in the repo.
-- Frontend: Single-file HTML + Vanilla CSS + JS (index.html), manifest.json, sw.js (network-first HTML, bump CACHE_NAME on updates). Includes Day/Week/Month/Year/All-Time Avg Work Hours, History pagination, CSP, fetch timeouts, pending-conflict merge, and CSV injection guard.
+This is my installable PWA attendance tracker ("My Attendance" v3.2) hosted on GitHub Pages with zero personal data in the repo.
+- Frontend: Single-file HTML + Vanilla CSS + JS (index.html), manifest.json, sw.js (network-first HTML, bump CACHE_NAME on updates). Includes Day/Week/Month/Year/All-Time Avg Work Hours, History pagination, CSP, fetch timeouts, pending-conflict merge, auto-push on reconnect, validated JSON restore, and CSV injection guard.
 - Backend: Google Apps Script (Code.gs) for the "Present" tab (A:H: DATE, DAY, BOX checkbox, P/A, IN TIME, OUT TIME, Work Duration, Remarks) using doPost (action: list/save/bulkSave) + backward-compatible doGet with optional SECRET_TOKEN.
 - Security & Offline: localStorage offline mode + pending queue, optional client-side SHA-256 PIN (with 5-try cooldown) + WebAuthn fingerprint lock (Direct Open vs Locked mode).
 Help me add/modify this feature without breaking Google Sheets sync, PWA installability, or keeping personal data out of GitHub: [describe your change here]

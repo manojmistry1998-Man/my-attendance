@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="My Attendance" />
-  <title>My Attendance — My Attendance</title>
+  <title>My Attendance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1841,7 +1841,7 @@
         <span class="help-text" style="margin:0">Clear locally cached browser entries (Google Sheet stays safe):</span>
         <button id="resetDataBtn" class="danger-btn" type="button">Clear Local Cache</button>
       </div>
-      <div style="text-align:center;padding-top:8px"><span class="version-tag">My Attendance PWA · v3.1</span></div>
+      <div style="text-align:center;padding-top:8px"><span class="version-tag">My Attendance PWA · v3.2</span></div>
     </div>
   </div>
 
@@ -2110,27 +2110,26 @@
       try {
         // Prefer secure POST body (keeps SECRET_TOKEN out of URL logs)
         let data = null;
-        try {
-          const postRes = await fetchWithTimeout(state.settings.scriptUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'list',
-              token: state.settings.scriptToken || ''
-            })
-          }, 12000);
-          const postJson = await postRes.json();
-          if (postJson && postJson.ok && Array.isArray(postJson.records)) {
-            data = postJson;
-          } else if (postJson && String(postJson.error || '').toLowerCase().includes('token')) {
-            throw new Error(postJson.error);
-          }
-        } catch (postErr) {
-          if (String(postErr.message || '').toLowerCase().includes('token')) throw postErr;
-          // Fallback to GET if user hasn't redeployed Code.gs v3.1 yet
+        let needLegacyGet = false;
+        const postRes = await fetchWithTimeout(state.settings.scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'list',
+            token: state.settings.scriptToken || ''
+          })
+        }, 12000);
+        const postJson = await postRes.json();
+        if (postJson && postJson.ok && Array.isArray(postJson.records)) {
+          data = postJson;
+        } else if (postJson && String(postJson.error || '').toLowerCase().includes('unknown action')) {
+          // Only fall back to GET if an older Code.gs without action:'list' is deployed
+          needLegacyGet = true;
+        } else {
+          throw new Error((postJson && postJson.error) || 'Could not read sheet');
         }
 
-        if (!data) {
+        if (!data && needLegacyGet) {
           const sep = state.settings.scriptUrl.includes('?') ? '&' : '?';
           const url = state.settings.scriptToken
             ? `${state.settings.scriptUrl}${sep}token=${encodeURIComponent(state.settings.scriptToken)}`
@@ -2595,7 +2594,7 @@
         const y = padT + plotH - bh;
         svg += `<g class="bar-click" data-pick-m="${it.m}" style="cursor:pointer">
           <rect x="${x}" y="${y}" width="${barW}" height="${Math.max(bh, 2)}" rx="7" fill="#0F766E" opacity="0.92">
-            <title>${it.label}: ${Math.round(it.hrs)}h (${it.p}P / ${it.a}A)</title>
+            <title>${escapeHtml(it.label)}: ${Math.round(it.hrs)}h (${it.p}P / ${it.a}A)</title>
           </rect>
           <text x="${cx}" y="${Math.max(y - 6, 12)}" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" font-family="JetBrains Mono,monospace">${Math.round(it.hrs)}h</text>
           <text x="${cx}" y="${H - 22}" text-anchor="middle" fill="#334155" font-size="11" font-weight="700" font-family="Plus Jakarta Sans,sans-serif">${it.label}</text>
@@ -2641,12 +2640,12 @@
           const bh = Math.max(2, (hrs / maxH) * plotH);
           const color = hrs >= targetHrs ? '#059669' : hrs >= targetHrs - 0.5 ? '#34D399' : '#F59E0B';
           svg += `<rect x="${x}" y="${padT + plotH - bh}" width="${barW}" height="${bh}" rx="3" fill="${color}">
-            <title>${formatDisplayDate(r.date)}: ${formatDur(hrs * 60)} (${format12h(r.inTime)}–${format12h(r.outTime)})</title>
+            <title>${escapeHtml(formatDisplayDate(r.date))}: ${escapeHtml(formatDur(hrs * 60))} (${escapeHtml(format12h(r.inTime))}–${escapeHtml(format12h(r.outTime))})</title>
           </rect>`;
         } else if (r.status === 'A') {
-          svg += `<rect x="${x}" y="${padT + plotH - 10}" width="${barW}" height="10" rx="2" fill="#EF4444"><title>${formatDisplayDate(r.date)}: Absent</title></rect>`;
+          svg += `<rect x="${x}" y="${padT + plotH - 10}" width="${barW}" height="10" rx="2" fill="#EF4444"><title>${escapeHtml(formatDisplayDate(r.date))}: Absent</title></rect>`;
         } else if (r.status === 'Holiday') {
-          svg += `<rect x="${x}" y="${padT + plotH - 8}" width="${barW}" height="8" rx="2" fill="#F59E0B" opacity="0.7"><title>${formatDisplayDate(r.date)}: Holiday</title></rect>`;
+          svg += `<rect x="${x}" y="${padT + plotH - 8}" width="${barW}" height="8" rx="2" fill="#F59E0B" opacity="0.7"><title>${escapeHtml(formatDisplayDate(r.date))}: Holiday</title></rect>`;
         }
         if (days.length <= 20 || dNum % 2 === 1 || dNum === days.length) {
           svg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" fill="#64748B" font-size="9.5" font-family="JetBrains Mono,monospace">${dNum}</text>`;
@@ -2989,11 +2988,29 @@
           try {
             const arr = JSON.parse(reader.result);
             if (!Array.isArray(arr)) throw new Error('Invalid JSON');
-            state.records = arr;
+            const allowed = { P: true, A: true, Holiday: true, Sunday: true, '': true };
+            const timeOk = (t) => (!t || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t)));
+            const cleaned = [];
+            let skipped = 0;
+            arr.forEach(item => {
+              if (!item || typeof item !== 'object') { skipped++; return; }
+              const dt = String(item.date || '').trim();
+              const st = String(item.status || '').trim();
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !allowed[st]) { skipped++; return; }
+              const inT = st === 'P' && timeOk(item.inTime) ? String(item.inTime || '') : '';
+              const outT = st === 'P' && timeOk(item.outTime) ? String(item.outTime || '') : '';
+              const rem = String(item.remarks !== undefined ? item.remarks : (item.note || '')).trim().slice(0, 500);
+              cleaned.push({ date: dt, day: getDayName(dt), box: st === 'P', status: st, inTime: inT, outTime: outT, remarks: rem, note: rem });
+            });
+            if (!cleaned.length) throw new Error('No valid attendance rows found');
+            // Deduplicate by date (latest wins) & sort chronologically
+            const map = {};
+            cleaned.forEach(r => { map[r.date] = r; });
+            state.records = Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
             persistRecords();
             renderAll();
             loadDateIntoForm(document.getElementById('entryDate').value);
-            showToast(`Restored ${arr.length} records!`, 'success');
+            showToast(`Restored ${state.records.length} rows${skipped ? ` (${skipped} invalid skipped)` : ''}!`, 'success');
           } catch (err) {
             showToast('Invalid backup file', 'warn');
           }
@@ -3084,8 +3101,18 @@
 
       renderAll();
       if (state.settings.scriptUrl && state.settings.autoSync !== false) {
-        setTimeout(() => pullFromSheet(true), 350);
+        setTimeout(async () => {
+          if (state.pending.length > 0 && navigator.onLine) {
+            await pushPendingQueue();
+          }
+          pullFromSheet(true);
+        }, 350);
       }
+      window.addEventListener('online', () => {
+        if (state.settings.scriptUrl && state.pending.length > 0) {
+          pushPendingQueue();
+        }
+      });
     }
 
     init();
@@ -3493,7 +3520,7 @@
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('New update ready — reopening loads v3.1!', 'success');
+              showToast('New update ready — reopening loads v3.2!', 'success');
             }
           });
         });
